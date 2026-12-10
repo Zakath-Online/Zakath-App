@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, normalizeAmount } from '@/lib/amount';
+import {
+  compareAmounts,
+  formatAmount,
+  multiplyAmount,
+  normalizeAmount,
+  subtractAmounts,
+  sumAmounts,
+} from '@/lib/amount';
 
 describe('normalizeAmount', () => {
   it.each([
@@ -21,5 +28,30 @@ describe('formatAmount', () => {
   it('groups thousands without float conversion', () => {
     expect(formatAmount('12345678.905', 'LKR')).toBe('LKR 12,345,678.905');
     expect(formatAmount('999')).toBe('999');
+  });
+});
+
+describe('decimal bookkeeping', () => {
+  it('sums exactly', () => {
+    expect(sumAmounts(['0.1', '0.2'])).toBe('0.3');
+    expect(sumAmounts(['1250.50', '10', '0.005'])).toBe('1260.505');
+    expect(sumAmounts([])).toBe('0');
+  });
+
+  it('subtracts, allowing negatives', () => {
+    expect(subtractAmounts('100', '0.01')).toBe('99.99');
+    expect(subtractAmounts('5', '7.5')).toBe('-2.5');
+    expect(subtractAmounts('3.10', '3.1')).toBe('0');
+  });
+
+  it('multiplies by a whole number', () => {
+    expect(multiplyAmount('25000.5', 12)).toBe('300006');
+    expect(() => multiplyAmount('1', 1.5)).toThrow(RangeError);
+  });
+
+  it('compares', () => {
+    expect(compareAmounts('10.0', '10')).toBe(0);
+    expect(compareAmounts('9.99', '10')).toBe(-1);
+    expect(compareAmounts('10.01', '10')).toBe(1);
   });
 });
