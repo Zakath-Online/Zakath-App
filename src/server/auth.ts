@@ -1,0 +1,67 @@
+import 'server-only';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { nextCookies } from 'better-auth/next-js';
+import * as schema from '@/db/schema';
+import { createDb, getEnv } from '@/server/db';
+import { createEmailSender, resetPasswordEmail, verificationEmail } from '@/server/email';
+
+/** Auth configuration (ADR 0007). Apple sign-in is deferred. */
+function createAuth(env: CloudflareEnv) {
+  const sendEmail = createEmailSender(env);
+  const google =
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+      : {};
+
+  return betterAuth({
+    appName: 'Zakath Online',
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(createDb(env.DB), { provider: 'sqlite', schema }),
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      minPasswordLength: 10,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => sendEmail(resetPasswordEmail(user.email, url)),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url }) => sendEmail(verificationEmail(user.email, url)),
+    },
+    socialProviders: google,
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ['google'],
+        // Never attach Google to a local account whose email was not verified: whoever
+        // registered it might not own the address.
+        requireLocalEmailVerified: true,
+      },
+    },
+    rateLimit: { enabled: true, storage: 'database' },
+    telemetry: { enabled: false },
+    plugins: [nextCookies()],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+const instances = new WeakMap<CloudflareEnv, Auth>();
+
+export async function getAuth(): Promise<Auth> {
+  const env = await getEnv();
+  let auth = instances.get(env);
+  if (!auth) {
+    auth = createAuth(env);
+    instances.set(env, auth);
+  }
+  return auth;
+}
+
+export async function isGoogleEnabled(): Promise<boolean> {
+  const env = await getEnv();
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
