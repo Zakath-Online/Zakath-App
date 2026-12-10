@@ -6,12 +6,14 @@ import { siteConfig } from '@/config/site';
 import { GoogleButton } from '@/features/auth/GoogleButton';
 import { SignUpForm } from '@/features/auth/SignUpForm';
 import { isGoogleEnabled } from '@/server/auth';
+import { safeNextPath } from '@/lib/safe-redirect';
 import { getSession } from '@/server/session';
 
 export const metadata: Metadata = { title: 'Create an account' };
 
-export default async function SignUpPage() {
-  if (await getSession()) redirect('/dashboard');
+export default async function SignUpPage({ searchParams }: PageProps<'/sign-up'>) {
+  const next = safeNextPath((await searchParams).next, '/onboarding');
+  if (await getSession()) redirect(next);
   return (
     <AuthCard
       title="Create an account"
@@ -28,7 +30,10 @@ export default async function SignUpPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link href="/sign-in" className="text-emerald-700 underline">
+          <Link
+            href={`/sign-in?next=${encodeURIComponent(next)}`}
+            className="text-emerald-700 underline"
+          >
             Sign in
           </Link>
         </>
@@ -36,11 +41,11 @@ export default async function SignUpPage() {
     >
       {(await isGoogleEnabled()) && (
         <>
-          <GoogleButton />
+          <GoogleButton next={next} />
           <p className="text-center text-sm text-muted">or with your email</p>
         </>
       )}
-      <SignUpForm />
+      <SignUpForm next={next} />
       <p className="text-xs text-muted">
         By creating an account you agree to the{' '}
         <a href={siteConfig.links.terms} className="underline">

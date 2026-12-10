@@ -52,12 +52,19 @@ function liabilityPayload(input: LiabilityInput): LiabilityPayload {
   };
 }
 
-export async function listHoldings(userId: string): Promise<Holding[]> {
+export async function listHoldings(
+  userId: string,
+  { includeArchived = false }: { includeArchived?: boolean } = {},
+): Promise<Holding[]> {
   const { db, key } = await context(userId);
   const rows = await db
     .select()
     .from(holding)
-    .where(and(eq(holding.userId, userId), isNull(holding.archivedAt)))
+    .where(
+      includeArchived
+        ? eq(holding.userId, userId)
+        : and(eq(holding.userId, userId), isNull(holding.archivedAt)),
+    )
     .orderBy(asc(holding.createdAt));
   return Promise.all(
     rows.map(async (row) => ({
@@ -66,6 +73,7 @@ export async function listHoldings(userId: string): Promise<Holding[]> {
       kind: row.kind,
       currency: row.currency,
       updatedAt: row.updatedAt,
+      ...(row.archivedAt ? { archivedAt: row.archivedAt } : {}),
       ...(await decryptJson<HoldingPayload>(key, row.payload, holdingContext(row.id, userId))),
     })),
   );
@@ -116,12 +124,19 @@ export async function archiveHolding(userId: string, id: string) {
   ]);
 }
 
-export async function listLiabilities(userId: string): Promise<Liability[]> {
+export async function listLiabilities(
+  userId: string,
+  { includeArchived = false }: { includeArchived?: boolean } = {},
+): Promise<Liability[]> {
   const { db, key } = await context(userId);
   const rows = await db
     .select()
     .from(liability)
-    .where(and(eq(liability.userId, userId), isNull(liability.archivedAt)))
+    .where(
+      includeArchived
+        ? eq(liability.userId, userId)
+        : and(eq(liability.userId, userId), isNull(liability.archivedAt)),
+    )
     .orderBy(asc(liability.createdAt));
   return Promise.all(
     rows.map(async (row) => ({
@@ -129,6 +144,7 @@ export async function listLiabilities(userId: string): Promise<Liability[]> {
       category: row.category as LiabilityCategory,
       currency: row.currency,
       updatedAt: row.updatedAt,
+      ...(row.archivedAt ? { archivedAt: row.archivedAt } : {}),
       ...(await decryptJson<LiabilityPayload>(key, row.payload, liabilityContext(row.id, userId))),
     })),
   );

@@ -19,6 +19,7 @@ export const user = sqliteTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
   image: text('image'),
+  twoFactorEnabled: integer('two_factor_enabled', { mode: 'boolean' }).default(false),
   ...timestamps,
 });
 
@@ -77,6 +78,47 @@ export const rateLimit = sqliteTable('rate_limit', {
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
 });
+
+/** TOTP secrets and backup codes, encrypted by Better Auth with BETTER_AUTH_SECRET. */
+export const twoFactor = sqliteTable(
+  'two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verified: integer('verified', { mode: 'boolean' }).default(true),
+    failedVerificationCount: integer('failed_verification_count').default(0),
+    lockedUntil: integer('locked_until', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('two_factor_user_id_idx').on(t.userId)],
+);
+
+/** WebAuthn passkeys: public keys only. */
+export const passkey = sqliteTable(
+  'passkey',
+  {
+    id: text('id').primaryKey(),
+    name: text('name'),
+    publicKey: text('public_key').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    credentialID: text('credential_id').notNull(),
+    counter: integer('counter').notNull(),
+    deviceType: text('device_type').notNull(),
+    backedUp: integer('backed_up', { mode: 'boolean' }).notNull(),
+    transports: text('transports'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }),
+    aaguid: text('aaguid'),
+  },
+  (t) => [
+    index('passkey_user_id_idx').on(t.userId),
+    index('passkey_credential_id_idx').on(t.credentialID),
+  ],
+);
 
 // ── App tables ──
 
@@ -231,4 +273,20 @@ export const payment = sqliteTable(
     ...timestamps,
   },
   (t) => [index('payment_year_idx').on(t.zakatYearId)],
+);
+
+/** Reminder emails already sent, so each is sent once per hawl date and lead time. */
+export const reminderSent = sqliteTable(
+  'reminder_sent',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    hawlDate: text('hawl_date').notNull(),
+    daysBefore: integer('days_before').notNull(),
+    sentAt: integer('sent_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('reminder_sent_unique_idx').on(t.userId, t.hawlDate, t.daysBefore)],
 );

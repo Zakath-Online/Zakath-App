@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { authClient } from './auth-client';
 import { FormMessage } from './FormMessage';
 
-export function SignInForm() {
+export function SignInForm({ next = '/dashboard' }: { next?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -18,14 +18,16 @@ export function SignInForm() {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(undefined);
-    const { error } = await authClient.signIn.email({
+    const { data, error } = await authClient.signIn.email({
       email: String(form.get('email')),
       password: String(form.get('password')),
-      callbackURL: '/dashboard',
+      callbackURL: next,
     });
     setPending(false);
+    // Two-factor accounts are sent on to /two-factor by the client plugin.
+    if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) return;
     if (!error) {
-      router.push('/dashboard');
+      router.push(next);
       router.refresh();
     } else if (error.code === 'EMAIL_NOT_VERIFIED') {
       setError('Please confirm your email first. We have sent you a new link.');

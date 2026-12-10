@@ -8,7 +8,7 @@ import { FormMessage } from './FormMessage';
 
 export const MIN_PASSWORD_LENGTH = 10;
 
-export function SignUpForm() {
+export function SignUpForm({ next = '/onboarding' }: { next?: string }) {
   const [error, setError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -28,7 +28,7 @@ export function SignUpForm() {
       name: String(form.get('name')),
       email,
       password,
-      callbackURL: '/onboarding',
+      callbackURL: next,
     });
     setPending(false);
     if (error && error.status === 429) {
