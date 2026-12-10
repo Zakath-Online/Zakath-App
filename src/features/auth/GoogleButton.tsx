@@ -1,26 +1,11 @@
-'use client';
-
-import { useState } from 'react';
-import { Button } from '@/components/ui/Button';
-import { authClient } from './auth-client';
-
+/** A plain link, so Google sign-in works without JavaScript. */
 export function GoogleButton({ next = '/dashboard' }: { next?: string }) {
-  const [pending, setPending] = useState(false);
   return (
-    <Button
-      variant="secondary"
-      className="w-full"
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        const { error } = await authClient.signIn.social({
-          provider: 'google',
-          callbackURL: next,
-        });
-        if (error) setPending(false);
-      }}
+    <a
+      href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+      className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-emerald-900 px-5 py-2.5 text-sm font-semibold text-emerald-900 no-underline hover:bg-emerald-50"
     >
       Continue with Google
-    </Button>
+    </a>
   );
 }

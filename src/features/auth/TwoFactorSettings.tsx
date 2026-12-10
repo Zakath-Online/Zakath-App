@@ -1,77 +1,61 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { TextField } from '@/components/forms/TextField';
 import { Button } from '@/components/ui/Button';
-import { authClient } from './auth-client';
-import { FormMessage } from './FormMessage';
+import { confirmTwoFactor, startTwoFactorSetup, turnOffTwoFactor } from './actions';
+import { StateMessage } from './StateMessage';
+import type { AuthState } from './validation';
 
 type Setup = { secret: string; uri: string; backupCodes: string[] };
+const idle: AuthState = { status: 'idle' };
 
-export function TwoFactorSettings({
-  enabled,
-  hasPassword,
-}: {
-  enabled: boolean;
-  hasPassword: boolean;
-}) {
+function CodeField({ id }: { id: string }) {
+  return (
+    <TextField
+      id={id}
+      name="code"
+      label="Code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      required
+    />
+  );
+}
+
+export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
   const router = useRouter();
   const [setup, setSetup] = useState<Setup>();
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
+  const [starting, startTransition] = useTransition();
+  const [confirmState, confirm, confirming] = useActionState(confirmTwoFactor, idle);
+  const [offState, turnOff, turningOff] = useActionState(turnOffTwoFactor, idle);
 
-  if (!hasPassword) {
+  // The refreshed page passes the new `enabled`, which takes precedence over the setup view.
+  useEffect(() => {
+    if (confirmState.status === 'success' || offState.status === 'success') router.refresh();
+  }, [confirmState.status, offState.status, router]);
+
+  if (enabled) {
     return (
-      <p className="text-sm text-muted">
-        Two-step sign-in needs a password. You sign in with Google, so Google&apos;s own two-step
-        settings protect your account.
-      </p>
+      // Clearing the finished setup stops it reappearing once two-step sign-in is off.
+      <form action={turnOff} onSubmit={() => setSetup(undefined)} className="space-y-4" noValidate>
+        <p className="text-sm text-muted">
+          Two-step sign-in is on: after signing in you enter a code from your authenticator app. To
+          turn it off, enter a current code or a backup code.
+        </p>
+        <StateMessage state={offState} />
+        <CodeField id="2fa-off-code" />
+        <Button type="submit" variant="secondary" disabled={turningOff}>
+          Turn off two-step sign-in
+        </Button>
+      </form>
     );
-  }
-
-  async function start(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get('password'));
-    setPending(true);
-    setError(undefined);
-    const { data, error } = enabled
-      ? await authClient.twoFactor.disable({ password })
-      : await authClient.twoFactor.enable({ password });
-    setPending(false);
-    if (error || !data) {
-      setError('That password is not right.');
-      return;
-    }
-    if (enabled) {
-      router.refresh();
-      return;
-    }
-    const { totpURI, backupCodes } = data as { totpURI: string; backupCodes: string[] };
-    setSetup({
-      uri: totpURI,
-      secret: new URL(totpURI).searchParams.get('secret') ?? '',
-      backupCodes,
-    });
-  }
-
-  async function confirm(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get('code')).replace(/\s/g, '');
-    setPending(true);
-    const { error } = await authClient.twoFactor.verifyTotp({ code });
-    setPending(false);
-    if (error) {
-      setError('That code is not right. Check the time on your phone and try again.');
-      return;
-    }
-    setSetup(undefined);
-    router.refresh();
   }
 
   if (setup) {
     return (
-      <form onSubmit={confirm} className="space-y-4" noValidate>
+      <form action={confirm} className="space-y-4" noValidate>
         <ol className="list-decimal space-y-3 pl-5 text-sm">
           <li>
             In your authenticator app, add an account with this key:{' '}
@@ -92,16 +76,9 @@ export function TwoFactorSettings({
           </li>
           <li>Enter the 6-digit code the app shows.</li>
         </ol>
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-        <TextField
-          id="totp-code"
-          name="code"
-          label="Code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          required
-        />
-        <Button type="submit" disabled={pending}>
+        <StateMessage state={confirmState} />
+        <CodeField id="2fa-setup-code" />
+        <Button type="submit" disabled={confirming}>
           Turn on two-step sign-in
         </Button>
       </form>
@@ -109,24 +86,18 @@ export function TwoFactorSettings({
   }
 
   return (
-    <form onSubmit={start} className="space-y-4" noValidate>
+    <div className="space-y-4">
       <p className="text-sm text-muted">
-        {enabled
-          ? 'Two-step sign-in is on: you enter a code from your authenticator app after your password.'
-          : 'Ask for a code from an authenticator app after your password.'}
+        Ask for a code from an authenticator app, such as Google Authenticator or 1Password, each
+        time you sign in.
       </p>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-      <TextField
-        id="2fa-password"
-        name="password"
-        type="password"
-        label="Your password"
-        autoComplete="current-password"
-        required
-      />
-      <Button type="submit" variant="secondary" disabled={pending}>
-        {enabled ? 'Turn off two-step sign-in' : 'Set up two-step sign-in'}
+      <Button
+        variant="secondary"
+        disabled={starting}
+        onClick={() => startTransition(async () => setSetup(await startTwoFactorSetup()))}
+      >
+        Set up two-step sign-in
       </Button>
-    </form>
+    </div>
   );
 }

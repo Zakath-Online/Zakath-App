@@ -5,7 +5,7 @@ import { AuthCard } from '@/components/common/AuthCard';
 import { siteConfig } from '@/config/site';
 import { GoogleButton } from '@/features/auth/GoogleButton';
 import { SignUpForm } from '@/features/auth/SignUpForm';
-import { isGoogleEnabled } from '@/server/auth';
+import { isGoogleEnabled } from '@/server/firebase';
 import { safeNextPath } from '@/lib/safe-redirect';
 import { getSession } from '@/server/session';
 
@@ -45,7 +45,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/sign-up'>
           <p className="text-center text-sm text-muted">or with your email</p>
         </>
       )}
-      <SignUpForm next={next} />
+      <SignUpForm />
       <p className="text-xs text-muted">
         By creating an account you agree to the{' '}
         <a href={siteConfig.links.terms} className="underline">

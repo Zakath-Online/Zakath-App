@@ -1,6 +1,4 @@
 import 'server-only';
-import { and, desc, eq, lt } from 'drizzle-orm';
-import { auditEvent, payment, snapshotItem, zakatYear } from '@/db/schema';
 import type { Holding, Liability } from '@/features/records/records';
 import type { ReviewDecision } from '@/features/years/review';
 import {
@@ -10,26 +8,55 @@ import {
   type SnapshotRecord,
 } from '@/features/years/snapshot';
 import { toHijri } from '@/lib/hijri';
+import { FirestoreError } from '@/firebase/firestore';
+import { auditWrite } from '@/server/audit';
 import { decryptJson, encryptJson } from '@/server/crypto';
-import { getDb, getEnv, type Db } from '@/server/db';
-import { archiveHolding, archiveLiability, updateHolding, updateLiability } from '@/server/records';
+import { getFirebase } from '@/server/firebase';
+import {
+  archiveHolding,
+  archiveLiability,
+  assertRecordId,
+  updateHolding,
+  updateLiability,
+} from '@/server/records';
 import { getUserDataKey } from '@/server/user-key';
 
-/** Every function here is scoped to `userId`; callers pass the session's user. */
+/** Every function here works under `users/{userId}`; callers pass the session's user. */
 async function context(userId: string) {
-  const [db, env] = [await getDb(), await getEnv()];
-  return { db, key: await getUserDataKey(db, env, userId) };
+  const { env, firestore } = await getFirebase();
+  return { firestore, key: await getUserDataKey(firestore, env, userId) };
 }
+
+const yearsPath = (userId: string) => `users/${userId}/years`;
+const yearPath = (userId: string, yearId: string) => `${yearsPath(userId)}/${yearId}`;
 
 const snapshotContext = (id: string, userId: string) => `snapshot:${id}:${userId}`;
 const calculationContext = (yearId: string, userId: string) => `year:${yearId}:${userId}`;
 const paymentContext = (id: string, userId: string) => `payment:${id}:${userId}`;
 
-function audit(db: Db, userId: string, type: string) {
-  return db.insert(auditEvent).values({ id: crypto.randomUUID(), userId, type });
+/** One Zakat year. Its id is the Hijri year, so a user has at most one per Hijri year. */
+export interface ZakatYearRow {
+  id: string;
+  userId: string;
+  /** Gregorian date of the hawl, YYYY-MM-DD. */
+  hawlDate: string;
+  hijriYear: number;
+  baseCurrency: string;
+  status: 'open' | 'reviewed' | 'calculated';
+  reviewedAt: Date | null;
+  /** Encrypted engine result and prices; set when a calculation is saved. */
+  calculation: string | null;
+  calculatedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-export type ZakatYearRow = typeof zakatYear.$inferSelect;
+type StoredYear = Omit<ZakatYearRow, 'id' | 'userId'>;
+const toYear = (userId: string, doc: { id: string; data: StoredYear }): ZakatYearRow => ({
+  id: doc.id,
+  userId,
+  ...doc.data,
+});
 
 /** What a saved calculation holds, encrypted, on its year. */
 export interface SavedCalculation {
@@ -40,63 +67,65 @@ export interface SavedCalculation {
   prices: Record<string, string>;
 }
 
+/** Newest first. */
 export async function listYears(userId: string): Promise<ZakatYearRow[]> {
-  const db = await getDb();
-  return db
-    .select()
-    .from(zakatYear)
-    .where(eq(zakatYear.userId, userId))
-    .orderBy(desc(zakatYear.hawlDate));
+  const { firestore } = await getFirebase();
+  const docs = await firestore.list<StoredYear>(yearsPath(userId));
+  return docs.map((d) => toYear(userId, d)).sort((a, b) => b.hawlDate.localeCompare(a.hawlDate));
 }
 
 export async function getYear(userId: string, id: string): Promise<ZakatYearRow | undefined> {
-  const db = await getDb();
-  return db.query.zakatYear.findFirst({
-    where: and(eq(zakatYear.id, id), eq(zakatYear.userId, userId)),
-  });
+  if (!/^\d{1,5}$/.test(id)) return undefined;
+  const { firestore } = await getFirebase();
+  const doc = await firestore.get<StoredYear>(yearPath(userId, id));
+  return doc ? toYear(userId, doc) : undefined;
 }
 
 export async function getPreviousYear(userId: string, year: ZakatYearRow) {
-  const db = await getDb();
-  return db.query.zakatYear.findFirst({
-    where: and(eq(zakatYear.userId, userId), lt(zakatYear.hawlDate, year.hawlDate)),
-    orderBy: desc(zakatYear.hawlDate),
-  });
+  return (await listYears(userId)).find((y) => y.hawlDate < year.hawlDate);
 }
 
 /** Opens the year for a hawl date, or returns the one already open for that Hijri year. */
 export async function openYear(userId: string, hawlDate: Date, baseCurrency: string) {
-  const db = await getDb();
+  const { firestore } = await getFirebase();
   const hijriYear = toHijri(hawlDate).year;
-  await db
-    .insert(zakatYear)
-    .values({
-      id: crypto.randomUUID(),
-      userId,
-      hawlDate: hawlDate.toISOString().slice(0, 10),
-      hijriYear,
-      baseCurrency,
-    })
-    .onConflictDoNothing();
-  const year = await db.query.zakatYear.findFirst({
-    where: and(eq(zakatYear.userId, userId), eq(zakatYear.hijriYear, hijriYear)),
-  });
+  const now = new Date();
+  try {
+    await firestore.commit([
+      firestore.create(yearPath(userId, String(hijriYear)), {
+        hawlDate: hawlDate.toISOString().slice(0, 10),
+        hijriYear,
+        baseCurrency,
+        status: 'open',
+        reviewedAt: null,
+        calculation: null,
+        calculatedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ]);
+  } catch (e) {
+    if (!(e instanceof FirestoreError && e.status === 409)) throw e;
+  }
+  const year = await getYear(userId, String(hijriYear));
   if (!year) throw new Error('Could not open the Zakat year');
   return year;
 }
 
 export async function getSnapshot(userId: string, yearId: string): Promise<SnapshotEntry[]> {
-  const { db, key } = await context(userId);
-  const rows = await db
-    .select()
-    .from(snapshotItem)
-    .where(and(eq(snapshotItem.zakatYearId, yearId), eq(snapshotItem.userId, userId)));
+  const { firestore, key } = await context(userId);
+  const docs = await firestore.list<{
+    recordType: SnapshotEntry['recordType'];
+    recordId: string;
+    change: SnapshotEntry['change'];
+    payload: string;
+  }>(`${yearPath(userId, yearId)}/snapshot`);
   return Promise.all(
-    rows.map(async (row) => ({
-      recordType: row.recordType,
-      recordId: row.recordId,
-      change: row.change,
-      ...(await decryptJson<SnapshotRecord>(key, row.payload, snapshotContext(row.id, userId))),
+    docs.map(async ({ id, data }) => ({
+      recordType: data.recordType,
+      recordId: data.recordId,
+      change: data.change,
+      ...(await decryptJson<SnapshotRecord>(key, data.payload, snapshotContext(id, userId))),
     })),
   );
 }
@@ -150,27 +179,28 @@ export async function completeReview(
     }
   }
 
-  const { db, key } = await context(userId);
-  // Encrypt first, then build statements: query builders are thenables, so returning one
-  // from an async function would run it outside the batch.
+  const { firestore, key } = await context(userId);
+  const snapshotPath = `${yearPath(userId, year.id)}/snapshot`;
+  const previousItems = await firestore.list(snapshotPath);
   const sealed = await Promise.all(
     entries.map(async ({ recordType, recordId, change, ...record }) => {
       const id = crypto.randomUUID();
       const payload = await encryptJson(key, record, snapshotContext(id, userId));
-      return { id, zakatYearId: year.id, userId, recordType, recordId, change, payload };
+      return firestore.create(`${snapshotPath}/${id}`, { recordType, recordId, change, payload });
     }),
   );
-  const inserts = sealed.map((values) => db.insert(snapshotItem).values(values));
-  await db.batch([
-    db
-      .delete(snapshotItem)
-      .where(and(eq(snapshotItem.zakatYearId, year.id), eq(snapshotItem.userId, userId))),
-    ...inserts,
-    db
-      .update(zakatYear)
-      .set({ status: 'reviewed', reviewedAt: new Date(), calculation: null, calculatedAt: null })
-      .where(and(eq(zakatYear.id, year.id), eq(zakatYear.userId, userId))),
-    audit(db, userId, 'year.reviewed'),
+  // One atomic commit: a review replaces the year's snapshot completely or not at all.
+  await firestore.commit([
+    ...previousItems.map((item) => firestore.remove(item.path)),
+    ...sealed,
+    firestore.update(yearPath(userId, year.id), {
+      status: 'reviewed',
+      reviewedAt: new Date(),
+      calculation: null,
+      calculatedAt: null,
+      updatedAt: new Date(),
+    }),
+    auditWrite(firestore, userId, 'year.reviewed'),
   ]);
 }
 
@@ -181,14 +211,16 @@ function changeOf(action: ReviewDecision['action'], wasInPreviousYear: boolean) 
 }
 
 export async function saveCalculation(userId: string, yearId: string, saved: SavedCalculation) {
-  const { db, key } = await context(userId);
+  const { firestore, key } = await context(userId);
   const calculation = await encryptJson(key, saved, calculationContext(yearId, userId));
-  await db.batch([
-    db
-      .update(zakatYear)
-      .set({ status: 'calculated', calculation, calculatedAt: new Date() })
-      .where(and(eq(zakatYear.id, yearId), eq(zakatYear.userId, userId))),
-    audit(db, userId, 'year.calculated'),
+  await firestore.commit([
+    firestore.update(yearPath(userId, yearId), {
+      status: 'calculated',
+      calculation,
+      calculatedAt: new Date(),
+      updatedAt: new Date(),
+    }),
+    auditWrite(firestore, userId, 'year.calculated'),
   ]);
 }
 
@@ -210,21 +242,20 @@ export interface Payment {
 }
 
 export async function listPayments(userId: string, yearId: string): Promise<Payment[]> {
-  const { db, key } = await context(userId);
-  const rows = await db
-    .select()
-    .from(payment)
-    .where(and(eq(payment.zakatYearId, yearId), eq(payment.userId, userId)))
-    .orderBy(payment.paidOn);
+  const { firestore, key } = await context(userId);
+  const docs = await firestore.list<{ paidOn: string; currency: string; payload: string }>(
+    `${yearPath(userId, yearId)}/payments`,
+  );
+  docs.sort((a, b) => a.data.paidOn.localeCompare(b.data.paidOn));
   return Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      paidOn: row.paidOn,
-      currency: row.currency,
+    docs.map(async ({ id, data }) => ({
+      id,
+      paidOn: data.paidOn,
+      currency: data.currency,
       ...(await decryptJson<{ amount: string; note: string }>(
         key,
-        row.payload,
-        paymentContext(row.id, userId),
+        data.payload,
+        paymentContext(id, userId),
       )),
     })),
   );
@@ -235,30 +266,29 @@ export async function addPayment(
   yearId: string,
   input: { paidOn: string; currency: string; amount: string; note: string },
 ) {
-  const { db, key } = await context(userId);
+  const { firestore, key } = await context(userId);
   const id = crypto.randomUUID();
   const payload = await encryptJson(
     key,
     { amount: input.amount, note: input.note },
     paymentContext(id, userId),
   );
-  await db.batch([
-    db.insert(payment).values({
-      id,
-      zakatYearId: yearId,
-      userId,
+  await firestore.commit([
+    firestore.create(`${yearPath(userId, yearId)}/payments/${id}`, {
       paidOn: input.paidOn,
       currency: input.currency,
       payload,
+      createdAt: new Date(),
     }),
-    audit(db, userId, 'payment.added'),
+    auditWrite(firestore, userId, 'payment.added'),
   ]);
 }
 
-export async function deletePayment(userId: string, id: string) {
-  const db = await getDb();
-  await db.batch([
-    db.delete(payment).where(and(eq(payment.id, id), eq(payment.userId, userId))),
-    audit(db, userId, 'payment.deleted'),
+export async function deletePayment(userId: string, yearId: string, id: string) {
+  assertRecordId(id);
+  const { firestore } = await getFirebase();
+  await firestore.commit([
+    firestore.remove(`${yearPath(userId, yearId)}/payments/${id}`),
+    auditWrite(firestore, userId, 'payment.deleted'),
   ]);
 }

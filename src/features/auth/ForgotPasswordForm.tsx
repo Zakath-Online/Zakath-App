@@ -1,40 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useActionState } from 'react';
 import { TextField } from '@/components/forms/TextField';
 import { Button } from '@/components/ui/Button';
-import { authClient } from './auth-client';
-import { FormMessage } from './FormMessage';
+import { forgotPassword } from './actions';
+import { StateMessage } from './StateMessage';
+import type { AuthState } from './validation';
+
+const idle: AuthState = { status: 'idle' };
 
 export function ForgotPasswordForm() {
-  const [sent, setSent] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    await authClient.requestPasswordReset({
-      email: String(new FormData(event.currentTarget).get('email')),
-      redirectTo: '/reset-password',
-    });
-    setPending(false);
-    // Same message whether or not the address has an account.
-    setSent(true);
-  }
-
-  if (sent) {
-    return (
-      <FormMessage tone="info">
-        If that email has an account, we have sent it a link to reset the password.
-      </FormMessage>
-    );
-  }
-
+  const [state, action, pending] = useActionState(forgotPassword, idle);
+  if (state.status === 'success') return <StateMessage state={state} />;
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form action={action} className="space-y-4" noValidate>
+      <StateMessage state={state} />
       <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
       <Button type="submit" disabled={pending}>
-        Send reset link
+        {pending ? 'Sending…' : 'Send reset link'}
       </Button>
     </form>
   );

@@ -3,16 +3,17 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AuthCard } from '@/components/common/AuthCard';
 import { GoogleButton } from '@/features/auth/GoogleButton';
-import { PasskeySignIn } from '@/features/auth/PasskeySignIn';
+import { FormMessage } from '@/features/auth/FormMessage';
 import { SignInForm } from '@/features/auth/SignInForm';
-import { isGoogleEnabled } from '@/server/auth';
+import { isGoogleEnabled } from '@/server/firebase';
 import { safeNextPath } from '@/lib/safe-redirect';
 import { getSession } from '@/server/session';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>) {
-  const next = safeNextPath((await searchParams).next, '/dashboard');
+  const params = await searchParams;
+  const next = safeNextPath(params.next, '/dashboard');
   if (await getSession()) redirect(next);
   return (
     <AuthCard
@@ -30,6 +31,12 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         </>
       }
     >
+      {params.error === 'google' && (
+        <FormMessage tone="error">Google sign-in did not complete. Please try again.</FormMessage>
+      )}
+      {params.deleted === '1' && (
+        <FormMessage tone="info">Your account and all its data have been deleted.</FormMessage>
+      )}
       {(await isGoogleEnabled()) && (
         <>
           <GoogleButton next={next} />
@@ -37,7 +44,6 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         </>
       )}
       <SignInForm next={next} />
-      <PasskeySignIn next={next} />
     </AuthCard>
   );
 }

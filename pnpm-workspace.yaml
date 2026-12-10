@@ -6,3 +6,6 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   workerd: true
+  # firebase-tools (emulators): optional postinstall steps it does not need.
+  protobufjs: false
+  re2: false

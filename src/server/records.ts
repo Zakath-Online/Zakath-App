@@ -1,6 +1,4 @@
 import 'server-only';
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import { auditEvent, holding, liability } from '@/db/schema';
 import type {
   Holding,
   HoldingPayload,
@@ -8,22 +6,49 @@ import type {
   LiabilityPayload,
 } from '@/features/records/records';
 import type { AssetCategory, LiabilityCategory } from '@zakath-online/engine';
+import { auditWrite } from '@/server/audit';
 import { decryptJson, encryptJson } from '@/server/crypto';
-import { getDb, getEnv, type Db } from '@/server/db';
+import { getFirebase } from '@/server/firebase';
 import { getUserDataKey } from '@/server/user-key';
 
-/** Every read and write here is scoped to `userId`; callers pass the session's user. */
+/** Every read and write here is under `users/{userId}`; callers pass the session's user. */
 async function context(userId: string) {
-  const [db, env] = [await getDb(), await getEnv()];
-  return { db, key: await getUserDataKey(db, env, userId) };
+  const { env, firestore } = await getFirebase();
+  return { firestore, key: await getUserDataKey(firestore, env, userId) };
+}
+
+interface StoredRecord {
+  category: string;
+  kind?: 'value' | 'weight';
+  currency: string;
+  payload: string;
+  createdAt: Date;
+  updatedAt: Date;
+  archivedAt: Date | null;
+}
+
+/** Record ids come from URLs and forms; only our own UUIDs may become part of a path. */
+export function assertRecordId(id: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+    throw new Error('Invalid record id');
+  }
+  return id;
+}
+
+const holdingsPath = (userId: string) => `users/${userId}/holdings`;
+const liabilitiesPath = (userId: string) => `users/${userId}/liabilities`;
+
+/** Live records first-created first; archived ones only when asked for. */
+async function listStored(collection: string, includeArchived: boolean) {
+  const { firestore } = await getFirebase();
+  const docs = await firestore.list<StoredRecord>(collection);
+  return docs
+    .filter((d) => includeArchived || !d.data.archivedAt)
+    .sort((a, b) => a.data.createdAt.getTime() - b.data.createdAt.getTime());
 }
 
 const holdingContext = (id: string, userId: string) => `holding:${id}:${userId}`;
 const liabilityContext = (id: string, userId: string) => `liability:${id}:${userId}`;
-
-function audit(db: Db, userId: string, type: string) {
-  return db.insert(auditEvent).values({ id: crypto.randomUUID(), userId, type });
-}
 
 export interface HoldingInput extends HoldingPayload {
   category: AssetCategory;
@@ -56,25 +81,17 @@ export async function listHoldings(
   userId: string,
   { includeArchived = false }: { includeArchived?: boolean } = {},
 ): Promise<Holding[]> {
-  const { db, key } = await context(userId);
-  const rows = await db
-    .select()
-    .from(holding)
-    .where(
-      includeArchived
-        ? eq(holding.userId, userId)
-        : and(eq(holding.userId, userId), isNull(holding.archivedAt)),
-    )
-    .orderBy(asc(holding.createdAt));
+  const { key } = await context(userId);
+  const docs = await listStored(holdingsPath(userId), includeArchived);
   return Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      category: row.category as AssetCategory,
-      kind: row.kind,
-      currency: row.currency,
-      updatedAt: row.updatedAt,
-      ...(row.archivedAt ? { archivedAt: row.archivedAt } : {}),
-      ...(await decryptJson<HoldingPayload>(key, row.payload, holdingContext(row.id, userId))),
+    docs.map(async ({ id, data }) => ({
+      id,
+      category: data.category as AssetCategory,
+      kind: data.kind ?? 'value',
+      currency: data.currency,
+      updatedAt: data.updatedAt,
+      ...(data.archivedAt ? { archivedAt: data.archivedAt } : {}),
+      ...(await decryptJson<HoldingPayload>(key, data.payload, holdingContext(id, userId))),
     })),
   );
 }
@@ -84,43 +101,47 @@ export async function getHolding(userId: string, id: string): Promise<Holding | 
 }
 
 export async function createHolding(userId: string, input: HoldingInput): Promise<string> {
-  const { db, key } = await context(userId);
+  const { firestore, key } = await context(userId);
   const id = crypto.randomUUID();
   const payload = await encryptJson(key, holdingPayload(input), holdingContext(id, userId));
-  await db.batch([
-    db.insert(holding).values({
-      id,
-      userId,
+  const now = new Date();
+  await firestore.commit([
+    firestore.create(`${holdingsPath(userId)}/${id}`, {
       category: input.category,
       kind: input.kind,
       currency: input.currency,
       payload,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
     }),
-    audit(db, userId, 'holding.created'),
+    auditWrite(firestore, userId, 'holding.created'),
   ]);
   return id;
 }
 
 export async function updateHolding(userId: string, id: string, input: HoldingInput) {
-  const { db, key } = await context(userId);
+  assertRecordId(id);
+  const { firestore, key } = await context(userId);
   const payload = await encryptJson(key, holdingPayload(input), holdingContext(id, userId));
-  await db.batch([
-    db
-      .update(holding)
-      .set({ category: input.category, kind: input.kind, currency: input.currency, payload })
-      .where(and(eq(holding.id, id), eq(holding.userId, userId))),
-    audit(db, userId, 'holding.updated'),
+  await firestore.commit([
+    firestore.update(`${holdingsPath(userId)}/${id}`, {
+      category: input.category,
+      kind: input.kind,
+      currency: input.currency,
+      payload,
+      updatedAt: new Date(),
+    }),
+    auditWrite(firestore, userId, 'holding.updated'),
   ]);
 }
 
 export async function archiveHolding(userId: string, id: string) {
-  const db = await getDb();
-  await db.batch([
-    db
-      .update(holding)
-      .set({ archivedAt: new Date() })
-      .where(and(eq(holding.id, id), eq(holding.userId, userId))),
-    audit(db, userId, 'holding.archived'),
+  assertRecordId(id);
+  const { firestore } = await getFirebase();
+  await firestore.commit([
+    firestore.update(`${holdingsPath(userId)}/${id}`, { archivedAt: new Date() }),
+    auditWrite(firestore, userId, 'holding.archived'),
   ]);
 }
 
@@ -128,24 +149,16 @@ export async function listLiabilities(
   userId: string,
   { includeArchived = false }: { includeArchived?: boolean } = {},
 ): Promise<Liability[]> {
-  const { db, key } = await context(userId);
-  const rows = await db
-    .select()
-    .from(liability)
-    .where(
-      includeArchived
-        ? eq(liability.userId, userId)
-        : and(eq(liability.userId, userId), isNull(liability.archivedAt)),
-    )
-    .orderBy(asc(liability.createdAt));
+  const { key } = await context(userId);
+  const docs = await listStored(liabilitiesPath(userId), includeArchived);
   return Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      category: row.category as LiabilityCategory,
-      currency: row.currency,
-      updatedAt: row.updatedAt,
-      ...(row.archivedAt ? { archivedAt: row.archivedAt } : {}),
-      ...(await decryptJson<LiabilityPayload>(key, row.payload, liabilityContext(row.id, userId))),
+    docs.map(async ({ id, data }) => ({
+      id,
+      category: data.category as LiabilityCategory,
+      currency: data.currency,
+      updatedAt: data.updatedAt,
+      ...(data.archivedAt ? { archivedAt: data.archivedAt } : {}),
+      ...(await decryptJson<LiabilityPayload>(key, data.payload, liabilityContext(id, userId))),
     })),
   );
 }
@@ -155,41 +168,44 @@ export async function getLiability(userId: string, id: string): Promise<Liabilit
 }
 
 export async function createLiability(userId: string, input: LiabilityInput): Promise<string> {
-  const { db, key } = await context(userId);
+  const { firestore, key } = await context(userId);
   const id = crypto.randomUUID();
   const payload = await encryptJson(key, liabilityPayload(input), liabilityContext(id, userId));
-  await db.batch([
-    db.insert(liability).values({
-      id,
-      userId,
+  const now = new Date();
+  await firestore.commit([
+    firestore.create(`${liabilitiesPath(userId)}/${id}`, {
       category: input.category,
       currency: input.currency,
       payload,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
     }),
-    audit(db, userId, 'liability.created'),
+    auditWrite(firestore, userId, 'liability.created'),
   ]);
   return id;
 }
 
 export async function updateLiability(userId: string, id: string, input: LiabilityInput) {
-  const { db, key } = await context(userId);
+  assertRecordId(id);
+  const { firestore, key } = await context(userId);
   const payload = await encryptJson(key, liabilityPayload(input), liabilityContext(id, userId));
-  await db.batch([
-    db
-      .update(liability)
-      .set({ category: input.category, currency: input.currency, payload })
-      .where(and(eq(liability.id, id), eq(liability.userId, userId))),
-    audit(db, userId, 'liability.updated'),
+  await firestore.commit([
+    firestore.update(`${liabilitiesPath(userId)}/${id}`, {
+      category: input.category,
+      currency: input.currency,
+      payload,
+      updatedAt: new Date(),
+    }),
+    auditWrite(firestore, userId, 'liability.updated'),
   ]);
 }
 
 export async function archiveLiability(userId: string, id: string) {
-  const db = await getDb();
-  await db.batch([
-    db
-      .update(liability)
-      .set({ archivedAt: new Date() })
-      .where(and(eq(liability.id, id), eq(liability.userId, userId))),
-    audit(db, userId, 'liability.archived'),
+  assertRecordId(id);
+  const { firestore } = await getFirebase();
+  await firestore.commit([
+    firestore.update(`${liabilitiesPath(userId)}/${id}`, { archivedAt: new Date() }),
+    auditWrite(firestore, userId, 'liability.archived'),
   ]);
 }
