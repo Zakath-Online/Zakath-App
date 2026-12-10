@@ -7,6 +7,7 @@ const nav = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/assets', label: 'Own' },
   { href: '/debts', label: 'Owe' },
+  { href: '/years', label: 'Years' },
   { href: '/settings', label: 'Settings' },
 ] as const;
 
