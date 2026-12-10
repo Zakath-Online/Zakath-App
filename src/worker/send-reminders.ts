@@ -1,12 +1,22 @@
-import { and, eq } from 'drizzle-orm';
-import { createDb } from '@/db/client';
-import { profile, reminderSent, user } from '@/db/schema';
-import { dueReminders, reminderEmail } from '@/features/reminders/reminders';
+import { firebaseConfig } from '@/firebase/config';
+import { createFirestore, FirestoreError } from '@/firebase/firestore';
+import { createIdentity } from '@/firebase/identity';
+import {
+  dueReminders,
+  reminderEmail,
+  type ReminderCandidate,
+} from '@/features/reminders/reminders';
 import { createEmailSender, type SendEmail } from '@/server/email';
+
+interface StoredProfile {
+  hawlMonth: number;
+  hawlDay: number;
+  remindersEnabled: boolean;
+}
 
 /**
  * Sends today's hawl reminders. Runs from the daily cron trigger. Each reminder is claimed
- * in `reminder_sent` before sending, so overlapping runs never send it twice; a failed send
+ * in `remindersSent` before sending, so overlapping runs never send it twice; a failed send
  * releases the claim. Logs counts only, never addresses or financial data.
  */
 export async function sendReminders(
@@ -14,53 +24,44 @@ export async function sendReminders(
   now: Date,
   send: SendEmail = createEmailSender(env),
 ) {
-  const db = createDb(env.DB);
-  const rows = await db
-    .select({
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      month: profile.hawlMonth,
-      day: profile.hawlDay,
-    })
-    .from(profile)
-    .innerJoin(user, eq(user.id, profile.userId))
-    .where(and(eq(profile.remindersEnabled, true), eq(user.emailVerified, true)));
+  const config = firebaseConfig(env);
+  const firestore = createFirestore(config);
+  const identity = createIdentity(config);
 
-  const due = dueReminders(
-    rows.map((r) => ({
-      userId: r.userId,
-      email: r.email,
-      name: r.name,
-      anchor: { month: r.month, day: r.day },
-    })),
-    now,
-  );
+  const profiles = await firestore.query<StoredProfile>('', 'users', {
+    where: [['remindersEnabled', '==', true]],
+  });
+  const candidates: ReminderCandidate[] = [];
+  for (const { id, data } of profiles) {
+    const account = await identity.getAccount(id);
+    if (!account?.emailVerified || account.disabled) continue;
+    candidates.push({
+      userId: id,
+      email: account.email,
+      name: account.displayName || account.email,
+      anchor: { month: data.hawlMonth, day: data.hawlDay },
+    });
+  }
+  const due = dueReminders(candidates, now);
 
   let sent = 0;
   let failed = 0;
   for (const reminder of due) {
-    const key = {
-      userId: reminder.userId,
-      hawlDate: reminder.hawlDate,
-      daysBefore: reminder.daysBefore,
-    };
-    const claimed = await db.insert(reminderSent).values(key).onConflictDoNothing().returning();
-    if (claimed.length === 0) continue;
+    const claim = `remindersSent/${reminder.userId}_${reminder.hawlDate}_${reminder.daysBefore}`;
     try {
-      await send(reminderEmail(reminder, env.BETTER_AUTH_URL));
+      await firestore.commit([
+        firestore.create(claim, { uid: reminder.userId, sentAt: new Date() }),
+      ]);
+    } catch (e) {
+      if (e instanceof FirestoreError && e.status === 409) continue;
+      throw e;
+    }
+    try {
+      await send(reminderEmail(reminder, env.APP_URL));
       sent++;
     } catch {
       failed++;
-      await db
-        .delete(reminderSent)
-        .where(
-          and(
-            eq(reminderSent.userId, key.userId),
-            eq(reminderSent.hawlDate, key.hawlDate),
-            eq(reminderSent.daysBefore, key.daysBefore),
-          ),
-        );
+      await firestore.commit([firestore.remove(claim)]);
     }
   }
   console.info(`[reminders] due=${due.length} sent=${sent} failed=${failed}`);
