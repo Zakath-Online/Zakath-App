@@ -4,3 +4,7 @@ coverage/
 node_modules/
 pnpm-lock.yaml
 next-env.d.ts
+cloudflare-env.d.ts
+drizzle/meta/
+.open-next/
+.wrangler/
