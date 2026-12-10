@@ -4,14 +4,19 @@ import { updateProfile } from '@/features/profile/actions';
 import { listCountries, listCurrencies } from '@/features/profile/profile';
 import { ProfileForm } from '@/features/profile/ProfileForm';
 import { DeleteAccount } from '@/features/auth/DeleteAccount';
-import { hasPassword } from '@/server/auth';
+import { hasPassword, listPasskeys } from '@/server/auth';
+import { PasskeySettings } from '@/features/auth/PasskeySettings';
+import { TwoFactorSettings } from '@/features/auth/TwoFactorSettings';
 import { requireProfile } from '@/server/profile';
 
 export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const { user, profile } = await requireProfile();
-  const needsPassword = await hasPassword(user.id);
+  const [needsPassword, passkeys] = await Promise.all([
+    hasPassword(user.id),
+    listPasskeys(user.id),
+  ]);
   return (
     <div className="mx-auto max-w-xl space-y-6 px-4 py-10">
       <h1 className="text-3xl">Settings</h1>
@@ -30,6 +35,17 @@ export default async function SettingsPage() {
           currencies={listCurrencies()}
           submitLabel="Save changes"
         />
+      </Card>
+      <Card className="space-y-4">
+        <h2 className="text-xl">Two-step sign-in</h2>
+        <TwoFactorSettings
+          enabled={Boolean((user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled)}
+          hasPassword={needsPassword}
+        />
+      </Card>
+      <Card className="space-y-4">
+        <h2 className="text-xl">Passkeys</h2>
+        <PasskeySettings passkeys={passkeys} />
       </Card>
       <Card className="space-y-4">
         <h2 className="text-xl">Your data</h2>
