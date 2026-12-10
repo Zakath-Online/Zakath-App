@@ -97,3 +97,11 @@ export async function hasPassword(userId: string): Promise<boolean> {
   });
   return Boolean(row);
 }
+
+export async function listPasskeys(userId: string) {
+  const env = await getEnv();
+  return createDb(env.DB).query.passkey.findMany({
+    where: (p, { eq: equals }) => equals(p.userId, userId),
+    columns: { id: true, name: true, createdAt: true },
+  });
+}
