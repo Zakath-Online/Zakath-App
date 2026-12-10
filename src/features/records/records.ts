@@ -21,6 +21,8 @@ export interface Holding extends HoldingPayload {
   kind: 'value' | 'weight';
   currency: string;
   updatedAt: Date;
+  /** Set when the record was removed from the user's list. */
+  archivedAt?: Date;
 }
 
 export interface LiabilityPayload {
@@ -35,6 +37,8 @@ export interface Liability extends LiabilityPayload {
   category: LiabilityCategory;
   currency: string;
   updatedAt: Date;
+  /** Set when the record was removed from the user's list. */
+  archivedAt?: Date;
 }
 
 export type FieldErrors = Partial<Record<string, string>>;
