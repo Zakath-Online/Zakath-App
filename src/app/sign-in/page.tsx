@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AuthCard } from '@/components/common/AuthCard';
 import { GoogleButton } from '@/features/auth/GoogleButton';
+import { PasskeySignIn } from '@/features/auth/PasskeySignIn';
 import { SignInForm } from '@/features/auth/SignInForm';
 import { isGoogleEnabled } from '@/server/auth';
 import { safeNextPath } from '@/lib/safe-redirect';
@@ -36,6 +37,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         </>
       )}
       <SignInForm next={next} />
+      <PasskeySignIn next={next} />
     </AuthCard>
   );
 }
