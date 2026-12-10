@@ -1,15 +1,13 @@
 import { exportAll } from '@/server/export';
-import { getDb } from '@/server/db';
-import { auditEvent } from '@/db/schema';
+import { auditWrite } from '@/server/audit';
+import { getFirebase } from '@/server/firebase';
 import { requireUser } from '@/server/session';
 
 export async function GET() {
   const user = await requireUser();
   const data = await exportAll(user);
-  const db = await getDb();
-  await db
-    .insert(auditEvent)
-    .values({ id: crypto.randomUUID(), userId: user.id, type: 'data.exported' });
+  const { firestore } = await getFirebase();
+  await firestore.commit([auditWrite(firestore, user.id, 'data.exported')]);
   return new Response(JSON.stringify(data, null, 2), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
