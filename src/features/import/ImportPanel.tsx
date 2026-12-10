@@ -25,13 +25,7 @@ function readHandoff(): unknown {
   return stored ? (JSON.parse(stored) as unknown) : undefined;
 }
 
-export function ImportPanel({
-  currencies,
-  signedIn,
-}: {
-  currencies: string[];
-  signedIn: boolean;
-}) {
+export function ImportPanel({ currencies, signedIn }: { currencies: string[]; signedIn: boolean }) {
   const router = useRouter();
   const [records, setRecords] = useState<ImportedRecords | null>();
   const [error, setError] = useState<string>();

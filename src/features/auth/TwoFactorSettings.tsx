@@ -31,19 +31,18 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
   const [confirmState, confirm, confirming] = useActionState(confirmTwoFactor, idle);
   const [offState, turnOff, turningOff] = useActionState(turnOffTwoFactor, idle);
 
+  // The refreshed page passes the new `enabled`, which takes precedence over the setup view.
   useEffect(() => {
-    if (confirmState.status === 'success' || offState.status === 'success') {
-      setSetup(undefined);
-      router.refresh();
-    }
+    if (confirmState.status === 'success' || offState.status === 'success') router.refresh();
   }, [confirmState.status, offState.status, router]);
 
   if (enabled) {
     return (
-      <form action={turnOff} className="space-y-4" noValidate>
+      // Clearing the finished setup stops it reappearing once two-step sign-in is off.
+      <form action={turnOff} onSubmit={() => setSetup(undefined)} className="space-y-4" noValidate>
         <p className="text-sm text-muted">
-          Two-step sign-in is on: after signing in you enter a code from your authenticator app.
-          To turn it off, enter a current code or a backup code.
+          Two-step sign-in is on: after signing in you enter a code from your authenticator app. To
+          turn it off, enter a current code or a backup code.
         </p>
         <StateMessage state={offState} />
         <CodeField id="2fa-off-code" />
