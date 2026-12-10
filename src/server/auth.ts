@@ -1,5 +1,6 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
+import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import * as schema from '@/db/schema';
@@ -33,6 +34,16 @@ function createAuth(env: CloudflareEnv) {
       sendVerificationEmail: async ({ user, url }) => sendEmail(verificationEmail(user.email, url)),
     },
     socialProviders: google,
+    user: {
+      deleteUser: {
+        enabled: true,
+        // Crypto-shred first: without the data key, encrypted payloads in backups are unreadable.
+        // Every other row is removed by ON DELETE CASCADE when the user row goes (ADR 0009).
+        beforeDelete: async (user) => {
+          await createDb(env.DB).delete(schema.userKey).where(eq(schema.userKey.userId, user.id));
+        },
+      },
+    },
     account: {
       accountLinking: {
         enabled: true,
@@ -65,4 +76,13 @@ export async function getAuth(): Promise<Auth> {
 export async function isGoogleEnabled(): Promise<boolean> {
   const env = await getEnv();
   return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
+
+export async function hasPassword(userId: string): Promise<boolean> {
+  const env = await getEnv();
+  const row = await createDb(env.DB).query.account.findFirst({
+    where: (a, { and, eq: equals }) =>
+      and(equals(a.userId, userId), equals(a.providerId, 'credential')),
+  });
+  return Boolean(row);
 }
