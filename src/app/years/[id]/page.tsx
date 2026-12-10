@@ -87,7 +87,11 @@ export default async function YearPage({ params }: PageProps<'/years/[id]'>) {
           Zakat year date {dateFormat.format(new Date(year.hawlDate))}.{' '}
           <Link href={`/years/${year.id}/review`} className="text-emerald-700 underline">
             Change your review answers
-          </Link>
+          </Link>{' '}
+          ·{' '}
+          <a href={`/years/${year.id}/export`} className="text-emerald-700 underline" download>
+            Download as CSV
+          </a>
         </p>
       </div>
       <PreviewNotice />
