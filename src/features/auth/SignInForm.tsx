@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { authClient } from './auth-client';
 import { FormMessage } from './FormMessage';
 
-export function SignInForm() {
+export function SignInForm({ next = '/dashboard' }: { next?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -21,11 +21,11 @@ export function SignInForm() {
     const { error } = await authClient.signIn.email({
       email: String(form.get('email')),
       password: String(form.get('password')),
-      callbackURL: '/dashboard',
+      callbackURL: next,
     });
     setPending(false);
     if (!error) {
-      router.push('/dashboard');
+      router.push(next);
       router.refresh();
     } else if (error.code === 'EMAIL_NOT_VERIFIED') {
       setError('Please confirm your email first. We have sent you a new link.');

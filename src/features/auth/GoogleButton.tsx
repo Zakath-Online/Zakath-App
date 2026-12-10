@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { authClient } from './auth-client';
 
-export function GoogleButton() {
+export function GoogleButton({ next = '/dashboard' }: { next?: string }) {
   const [pending, setPending] = useState(false);
   return (
     <Button
@@ -15,7 +15,7 @@ export function GoogleButton() {
         setPending(true);
         const { error } = await authClient.signIn.social({
           provider: 'google',
-          callbackURL: '/dashboard',
+          callbackURL: next,
         });
         if (error) setPending(false);
       }}
