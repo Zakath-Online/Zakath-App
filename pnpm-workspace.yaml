@@ -9,3 +9,7 @@ allowBuilds:
   # firebase-tools (emulators): optional postinstall steps it does not need.
   protobufjs: false
   re2: false
+
+# firebase-tools depends on tar 7, which has high-severity advisories fixed only in 8.
+overrides:
+  tar: 8.1.5
