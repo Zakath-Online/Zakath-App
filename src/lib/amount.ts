@@ -17,6 +17,11 @@ export function formatAmount(amount: string, currency?: string): string {
   return currency ? `${currency} ${text}` : text;
 }
 
+/** Formats a record's value with its unit: grams (`g`) or a currency code. */
+export function formatRecordValue(value: string, unit: string): string {
+  return unit === 'g' ? `${formatAmount(value)} g` : formatAmount(value, unit);
+}
+
 /**
  * Exact decimal arithmetic on non-negative decimal strings, for bookkeeping only (payment
  * totals, projected loan balances). Zakat itself is calculated only by Zakath-Engine.

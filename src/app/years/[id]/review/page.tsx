@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
-import { formatRecordValue, ReviewForm, type ReviewItem } from '@/features/years/ReviewForm';
+import { ReviewForm, type ReviewItem } from '@/features/years/ReviewForm';
 import { suggestBalance } from '@/features/years/review';
-import { formatAmount } from '@/lib/amount';
+import { formatAmount, formatRecordValue } from '@/lib/amount';
 import { requireProfile } from '@/server/profile';
 import { listHoldings, listLiabilities } from '@/server/records';
 import { getYear } from '@/server/years';

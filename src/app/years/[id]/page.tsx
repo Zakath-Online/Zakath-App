@@ -10,12 +10,17 @@ import { categoryLabel } from '@/features/records/categories';
 import type { Holding, Liability } from '@/features/records/records';
 import { removePayment } from '@/features/years/actions';
 import { PaymentForm } from '@/features/years/PaymentForm';
-import { formatRecordValue } from '@/features/years/ReviewForm';
 import { toIsoDate } from '@/features/years/review';
 import { compareYears } from '@/features/years/snapshot';
 import { YearCalculation } from '@/features/years/YearCalculation';
 import type { AssetCategory, LiabilityCategory } from '@zakath-online/engine';
-import { compareAmounts, formatAmount, subtractAmounts, sumAmounts } from '@/lib/amount';
+import {
+  compareAmounts,
+  formatAmount,
+  formatRecordValue,
+  subtractAmounts,
+  sumAmounts,
+} from '@/lib/amount';
 import { requireProfile } from '@/server/profile';
 import {
   getPreviousYear,

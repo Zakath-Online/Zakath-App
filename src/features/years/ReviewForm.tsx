@@ -6,7 +6,6 @@ import { inputClass } from '@/components/forms/TextField';
 import { Button } from '@/components/ui/Button';
 import { FormMessage } from '@/features/auth/FormMessage';
 import { categoryLabel } from '@/features/records/categories';
-import { formatAmount } from '@/lib/amount';
 import { submitReview } from './actions';
 import type { ReviewAction } from './review';
 
@@ -142,8 +141,4 @@ export function ReviewForm({
       </Button>
     </form>
   );
-}
-
-export function formatRecordValue(value: string, unit: string) {
-  return unit === 'g' ? `${formatAmount(value)} g` : formatAmount(value, unit);
 }
