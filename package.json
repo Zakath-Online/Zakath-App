@@ -24,6 +24,7 @@
     "cf:build": "opennextjs-cloudflare build"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.30",
     "@opennextjs/cloudflare": "1.20.20",
     "@zakath-online/engine": "github:Zakath-Online/Zakath-Engine#253782ded9518ce6f864c42292354b4b264b3f85",
     "better-auth": "^1.7.30",
