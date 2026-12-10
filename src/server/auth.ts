@@ -28,6 +28,7 @@ function createAuth(env: CloudflareEnv) {
     },
     emailVerification: {
       sendOnSignUp: true,
+      sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => sendEmail(verificationEmail(user.email, url)),
     },
