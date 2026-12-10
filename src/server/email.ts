@@ -1,6 +1,6 @@
 /**
- * Transactional email: verification and password reset only. Messages never contain
- * financial values.
+ * Email sent by Hawl itself: hawl reminders and support replies. Firebase sends the
+ * verification and password-reset emails. Messages never contain financial values.
  */
 
 export interface EmailMessage {
@@ -15,7 +15,7 @@ export type SendEmail = (message: EmailMessage) => Promise<void>;
 interface EmailEnv {
   RESEND_API_KEY?: string;
   EMAIL_FROM: string;
-  BETTER_AUTH_URL: string;
+  APP_URL: string;
 }
 
 function escapeHtml(value: string): string {
@@ -26,7 +26,7 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function linkEmail(to: string, subject: string, intro: string, action: string, url: string) {
+export function linkEmail(to: string, subject: string, intro: string, action: string, url: string) {
   const outro = "If you didn't ask for this, you can ignore this email.";
   return {
     to,
@@ -35,24 +35,6 @@ function linkEmail(to: string, subject: string, intro: string, action: string, u
     html: `<p>Assalamu alaykum,</p><p>${escapeHtml(intro)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(action)}</a></p><p>${escapeHtml(outro)}</p><p>Zakath Online</p>`,
   };
 }
-
-export const verificationEmail = (to: string, url: string): EmailMessage =>
-  linkEmail(
-    to,
-    'Confirm your email for Zakath Online',
-    'Please confirm your email address to finish creating your Zakath Online account.',
-    'Confirm email',
-    url,
-  );
-
-export const resetPasswordEmail = (to: string, url: string): EmailMessage =>
-  linkEmail(
-    to,
-    'Reset your Zakath Online password',
-    'Someone asked to reset the password for your Zakath Online account. The link expires in one hour.',
-    'Choose a new password',
-    url,
-  );
 
 export function createEmailSender(env: EmailEnv, fetchImpl: typeof fetch = fetch): SendEmail {
   if (env.RESEND_API_KEY) {
@@ -66,7 +48,7 @@ export function createEmailSender(env: EmailEnv, fetchImpl: typeof fetch = fetch
       if (!response.ok) throw new Error(`Email delivery failed with status ${response.status}`);
     };
   }
-  if (env.BETTER_AUTH_URL.startsWith('http://localhost')) {
+  if (env.APP_URL.startsWith('http://localhost')) {
     return async (message) => {
       console.info(`[email] to ${message.to}: ${message.subject}\n${message.text}`);
     };

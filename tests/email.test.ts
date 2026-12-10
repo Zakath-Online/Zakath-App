@@ -1,8 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { createEmailSender, verificationEmail } from '@/server/email';
+import { createEmailSender, linkEmail } from '@/server/email';
 
-const message = verificationEmail('a@example.com', 'https://app.zakath.online/verify?token="x"<y>');
+const message = linkEmail(
+  'a@example.com',
+  'Subject',
+  'Intro',
+  'Open',
+  'https://app.zakath.online/x?token="x"<y>',
+);
 
 describe('email', () => {
   it('escapes the link in HTML', () => {
@@ -16,7 +22,7 @@ describe('email', () => {
       {
         RESEND_API_KEY: 'k',
         EMAIL_FROM: 'Z <no-reply@zakath.online>',
-        BETTER_AUTH_URL: 'https://app.zakath.online',
+        APP_URL: 'https://app.zakath.online',
       },
       fetchImpl,
     );
@@ -32,7 +38,7 @@ describe('email', () => {
   it('fails when delivery fails', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('', { status: 500 }));
     const send = createEmailSender(
-      { RESEND_API_KEY: 'k', EMAIL_FROM: 'x', BETTER_AUTH_URL: 'https://app.zakath.online' },
+      { RESEND_API_KEY: 'k', EMAIL_FROM: 'x', APP_URL: 'https://app.zakath.online' },
       fetchImpl,
     );
     await expect(send(message)).rejects.toThrow(/500/);
@@ -41,7 +47,7 @@ describe('email', () => {
   it('refuses to send in production without a provider', async () => {
     const send = createEmailSender({
       EMAIL_FROM: 'x',
-      BETTER_AUTH_URL: 'https://app.zakath.online',
+      APP_URL: 'https://app.zakath.online',
     });
     await expect(send(message)).rejects.toThrow(/not configured/);
   });
