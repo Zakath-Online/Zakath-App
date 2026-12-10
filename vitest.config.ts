@@ -7,6 +7,8 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.{ts,tsx}'],
+    // Emulator tests need the Firebase emulators running; see `pnpm test:emulators`.
+    exclude: ['tests/emulator/**', 'node_modules/**'],
     environment: 'jsdom',
   },
 });
