@@ -9,6 +9,8 @@ export const authClient = createAuthClient({
     twoFactorClient({
       // A correct password on an account with two-factor turned on still needs a code.
       onTwoFactorRedirect() {
+        // Runs outside React, where the router is not available.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = '/two-factor';
       },
     }),
