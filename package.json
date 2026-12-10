@@ -29,6 +29,7 @@
     "@zakath-online/engine": "github:Zakath-Online/Zakath-Engine#253782ded9518ce6f864c42292354b4b264b3f85",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "jose": "6.3.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
