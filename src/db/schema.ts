@@ -232,3 +232,19 @@ export const payment = sqliteTable(
   },
   (t) => [index('payment_year_idx').on(t.zakatYearId)],
 );
+
+/** Reminder emails already sent, so each is sent once per hawl date and lead time. */
+export const reminderSent = sqliteTable(
+  'reminder_sent',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    hawlDate: text('hawl_date').notNull(),
+    daysBefore: integer('days_before').notNull(),
+    sentAt: integer('sent_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('reminder_sent_unique_idx').on(t.userId, t.hawlDate, t.daysBefore)],
+);
