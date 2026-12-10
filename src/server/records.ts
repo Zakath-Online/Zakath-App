@@ -27,6 +27,14 @@ interface StoredRecord {
   archivedAt: Date | null;
 }
 
+/** Record ids come from URLs and forms; only our own UUIDs may become part of a path. */
+export function assertRecordId(id: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+    throw new Error('Invalid record id');
+  }
+  return id;
+}
+
 const holdingsPath = (userId: string) => `users/${userId}/holdings`;
 const liabilitiesPath = (userId: string) => `users/${userId}/liabilities`;
 
@@ -113,6 +121,7 @@ export async function createHolding(userId: string, input: HoldingInput): Promis
 }
 
 export async function updateHolding(userId: string, id: string, input: HoldingInput) {
+  assertRecordId(id);
   const { firestore, key } = await context(userId);
   const payload = await encryptJson(key, holdingPayload(input), holdingContext(id, userId));
   await firestore.commit([
@@ -128,6 +137,7 @@ export async function updateHolding(userId: string, id: string, input: HoldingIn
 }
 
 export async function archiveHolding(userId: string, id: string) {
+  assertRecordId(id);
   const { firestore } = await getFirebase();
   await firestore.commit([
     firestore.update(`${holdingsPath(userId)}/${id}`, { archivedAt: new Date() }),
@@ -177,6 +187,7 @@ export async function createLiability(userId: string, input: LiabilityInput): Pr
 }
 
 export async function updateLiability(userId: string, id: string, input: LiabilityInput) {
+  assertRecordId(id);
   const { firestore, key } = await context(userId);
   const payload = await encryptJson(key, liabilityPayload(input), liabilityContext(id, userId));
   await firestore.commit([
@@ -191,6 +202,7 @@ export async function updateLiability(userId: string, id: string, input: Liabili
 }
 
 export async function archiveLiability(userId: string, id: string) {
+  assertRecordId(id);
   const { firestore } = await getFirebase();
   await firestore.commit([
     firestore.update(`${liabilitiesPath(userId)}/${id}`, { archivedAt: new Date() }),

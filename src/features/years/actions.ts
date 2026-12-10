@@ -75,7 +75,8 @@ export async function recordPayment(_state: FormState, form: FormData): Promise<
 
 export async function removePayment(form: FormData): Promise<void> {
   const { user } = await requireProfile();
-  const yearId = String(form.get('yearId') ?? '');
-  await deletePayment(user.id, String(form.get('id') ?? ''));
-  revalidatePath(`/years/${yearId}`);
+  const year = await getYear(user.id, String(form.get('yearId') ?? ''));
+  if (!year) return;
+  await deletePayment(user.id, year.id, String(form.get('id') ?? ''));
+  revalidatePath(`/years/${year.id}`);
 }
