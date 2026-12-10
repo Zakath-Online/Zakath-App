@@ -67,6 +67,10 @@ export function createFirestore(config: FirebaseConfig, fetchImpl: typeof fetch 
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      // Reads must see writes made earlier in the same request. React memoizes identical
+      // GET fetches during a render unless they carry a signal, and Next.js may cache them.
+      cache: 'no-store',
+      signal: new AbortController().signal,
     });
     if (res.status === 404 && method === 'GET') return null;
     if (!res.ok) {
