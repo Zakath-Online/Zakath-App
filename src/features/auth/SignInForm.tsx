@@ -18,12 +18,14 @@ export function SignInForm({ next = '/dashboard' }: { next?: string }) {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(undefined);
-    const { error } = await authClient.signIn.email({
+    const { data, error } = await authClient.signIn.email({
       email: String(form.get('email')),
       password: String(form.get('password')),
       callbackURL: next,
     });
     setPending(false);
+    // Two-factor accounts are sent on to /two-factor by the client plugin.
+    if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) return;
     if (!error) {
       router.push(next);
       router.refresh();
