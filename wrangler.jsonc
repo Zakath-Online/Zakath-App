@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "zakath-app",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -29,5 +29,7 @@
   // Secrets, set with `wrangler secret put`: BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY,
   // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, RESEND_API_KEY.
   "routes": [{ "pattern": "app.zakath.online", "custom_domain": true }],
+  // Daily at 06:00 UTC: hawl reminder emails (src/worker/send-reminders.ts).
+  "triggers": { "crons": ["0 6 * * *"] },
   "observability": { "enabled": true },
 }
