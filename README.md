@@ -31,9 +31,13 @@
 
 - **Accounts:** email and password (verified email required) or Google. Apple sign-in is planned.
 - **Profile:** country, main currency and a Hijri Zakat year date, with the next Gregorian date shown.
-- **Dashboard:** a countdown to the Zakat year date.
-
-Planned next: holdings and debts that carry over each year, an annual review, payments, history and reminders.
+- **What you own and owe:** add each item once (gold and silver by weight or value; debts with an optional monthly repayment). Everything is encrypted before it is stored.
+- **Annual review:** from 30 days before the Zakat year date, confirm each item as the same, changed or gone. Debt balances are suggested from the repayments. The confirmed values are kept as that year's record.
+- **Calculate:** Zakath-Engine runs in the browser on the confirmed values with the day's prices, which you type in until a price provider is added. Results can be saved to the year.
+- **Payments and history:** record payments, see due, paid and remaining, and compare each year with the last.
+- **Reminders:** emails 30, 7 and 1 day before the Zakat year date, sent by a daily cron trigger. They never contain amounts.
+- **Your data:** download everything as JSON or a year as CSV; delete the account, which shreds the encryption key first.
+- **Import:** figures from the calculator on zakath.online arrive in the URL fragment of `/import` and are saved only after you confirm.
 
 ## Privacy
 
@@ -63,7 +67,7 @@ One-time setup in Cloudflare:
 3. `wrangler secret put` for `BETTER_AUTH_SECRET`, `DATA_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `RESEND_API_KEY`. Keep a copy of `DATA_ENCRYPTION_KEY` in the password manager: losing it makes stored data unreadable.
 4. In Google Cloud Console, add `https://app.zakath.online/api/auth/callback/google` as a redirect URI.
 5. In Resend, verify `zakath.online` as a sending domain (SPF and DKIM).
-6. `pnpm deploy`, or connect Workers Builds to deploy on every merge to `main`.
+6. `pnpm deploy`, or connect Workers Builds to deploy on every merge to `main`. The daily reminder cron (`0 6 * * *`) is part of `wrangler.jsonc`.
 
 ## Licence
 
