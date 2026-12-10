@@ -21,13 +21,17 @@ export interface RecordFormState {
 
 const currencyCodes = () => listCurrencies().map((c) => c.code);
 
-export async function saveHolding(_state: RecordFormState, form: FormData): Promise<RecordFormState> {
+export async function saveHolding(
+  _state: RecordFormState,
+  form: FormData,
+): Promise<RecordFormState> {
   const user = await requireUser();
   const parsed = parseHoldingForm(form, currencyCodes());
   if (!parsed.ok) return { errors: parsed.errors };
   const id = String(form.get('id') ?? '');
   if (id) {
-    if (!(await getHolding(user.id, id))) return { errors: { form: 'This item no longer exists.' } };
+    if (!(await getHolding(user.id, id)))
+      return { errors: { form: 'This item no longer exists.' } };
     await updateHolding(user.id, id, parsed.value);
   } else {
     await createHolding(user.id, parsed.value);
