@@ -22,6 +22,8 @@ export interface SessionUser {
   name: string;
   emailVerified: boolean;
   providers: string[];
+  /** When this session's sign-in happened. */
+  signedInAt: Date;
 }
 
 async function cookieOptions(maxAge: number) {
@@ -51,6 +53,7 @@ export const getSession = cache(async (): Promise<{ user: SessionUser } | null> 
       name: account.displayName || claims.name || account.email.split('@')[0]!,
       emailVerified: account.emailVerified,
       providers: account.providers,
+      signedInAt: claims.authTime,
     },
   };
 });
@@ -117,10 +120,11 @@ export async function finishTwoFactorSession(idToken: string) {
 export async function endSession() {
   const session = await getSession();
   const jar = await cookies();
-  if (session) {
-    const { identity } = await getFirebase();
-    await identity.revokeSessions(session.user.id);
-  }
   jar.delete(SESSION_COOKIE);
   jar.delete(PENDING_COOKIE);
+  if (session) {
+    const { identity } = await getFirebase();
+    // The account may already be gone (deletion); the cookie is cleared either way.
+    await identity.revokeSessions(session.user.id).catch(() => undefined);
+  }
 }
