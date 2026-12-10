@@ -83,7 +83,9 @@ export function nextHawlDate(anchor: HijriAnchor, from: Date): Date {
 
 /** Whole days from `from` to the next hawl date (0 on the day itself). */
 export function daysUntilHawl(anchor: HijriAnchor, from: Date): number {
-  return Math.round((nextHawlDate(anchor, from).getTime() - startOfUtcDay(from).getTime()) / DAY_MS);
+  return Math.round(
+    (nextHawlDate(anchor, from).getTime() - startOfUtcDay(from).getTime()) / DAY_MS,
+  );
 }
 
 export function formatAnchor(anchor: HijriAnchor): string {

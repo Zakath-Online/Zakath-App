@@ -37,7 +37,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         </main>
         <footer className="border-t border-sand py-6 text-center text-sm text-muted">
           <a href={siteConfig.websiteUrl}>zakath.online</a> ·{' '}
-          <a href={siteConfig.links.privacy}>Privacy</a> · <a href={siteConfig.links.terms}>Terms</a>
+          <a href={siteConfig.links.privacy}>Privacy</a> ·{' '}
+          <a href={siteConfig.links.terms}>Terms</a>
         </footer>
       </body>
     </html>

@@ -11,10 +11,16 @@ export async function AppHeader() {
         <Logo />
         {session && (
           <nav aria-label="Main" className="flex items-center gap-1 text-sm font-medium">
-            <Link href="/dashboard" className="rounded-lg px-3 py-2 no-underline hover:bg-emerald-50">
+            <Link
+              href="/dashboard"
+              className="rounded-lg px-3 py-2 no-underline hover:bg-emerald-50"
+            >
               Dashboard
             </Link>
-            <Link href="/settings" className="rounded-lg px-3 py-2 no-underline hover:bg-emerald-50">
+            <Link
+              href="/settings"
+              className="rounded-lg px-3 py-2 no-underline hover:bg-emerald-50"
+            >
               Settings
             </Link>
             <SignOutButton />

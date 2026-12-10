@@ -1,12 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import {
-  createDataKey,
-  decryptJson,
-  encryptJson,
-  importKek,
-  unwrapDataKey,
-} from '@/server/crypto';
+import { createDataKey, decryptJson, encryptJson, importKek, unwrapDataKey } from '@/server/crypto';
 
 const kekSecret = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i + 1)));
 

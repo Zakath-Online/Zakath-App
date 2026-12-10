@@ -93,7 +93,11 @@ export async function unwrapDataKey(
 }
 
 /** Encrypts a JSON-serialisable value. `context` must identify the record and its owner. */
-export async function encryptJson(key: CryptoKey, value: unknown, context: string): Promise<string> {
+export async function encryptJson(
+  key: CryptoKey,
+  value: unknown,
+  context: string,
+): Promise<string> {
   return seal(key, encoder.encode(JSON.stringify(value)), context);
 }
 
