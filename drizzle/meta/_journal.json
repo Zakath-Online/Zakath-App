@@ -29,6 +29,13 @@
       "when": 1796914100422,
       "tag": "0003_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796914576760,
+      "tag": "0004_two_factor_and_passkeys",
+      "breakpoints": true
     }
   ]
 }
