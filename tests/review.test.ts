@@ -49,7 +49,7 @@ describe('suggestBalance', () => {
   });
 
   it('keeps the balance when no repayment is recorded', () => {
-    const { monthlyInstalment: _, ...noInstalment } = loan;
+    const noInstalment: Liability = { ...loan, monthlyInstalment: undefined };
     expect(suggestBalance(noInstalment, new Date('2027-01-10'))).toBe('300000');
   });
 });
