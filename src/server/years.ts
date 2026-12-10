@@ -151,20 +151,16 @@ export async function completeReview(
   }
 
   const { db, key } = await context(userId);
-  const inserts = await Promise.all(
+  // Encrypt first, then build statements: query builders are thenables, so returning one
+  // from an async function would run it outside the batch.
+  const sealed = await Promise.all(
     entries.map(async ({ recordType, recordId, change, ...record }) => {
       const id = crypto.randomUUID();
-      return db.insert(snapshotItem).values({
-        id,
-        zakatYearId: year.id,
-        userId,
-        recordType,
-        recordId,
-        change,
-        payload: await encryptJson(key, record, snapshotContext(id, userId)),
-      });
+      const payload = await encryptJson(key, record, snapshotContext(id, userId));
+      return { id, zakatYearId: year.id, userId, recordType, recordId, change, payload };
     }),
   );
+  const inserts = sealed.map((values) => db.insert(snapshotItem).values(values));
   await db.batch([
     db
       .delete(snapshotItem)
