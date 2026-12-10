@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/*
+ * Zakath Online design tokens, matching the "Zakath / Color" variables in the brand Figma file.
+ * Contrast (WCAG 2.2): ink on ivory 15:1, emerald-900 on ivory 12.6:1, ivory on emerald-900 12.6:1,
+ * gold-700 on ivory 4.9:1, gold-900 on cream 7.6:1, gold-400 on emerald-900 5.6:1 (all text-safe).
+ * gold-700 on full cream is 4.47:1: use gold-900 for text there. gold-500 is decorative only.
+ */
+@theme {
+  --color-ivory: #f3f6f4;
+  --color-cream: #f4ead2;
+  --color-sand: #e2e8e4;
+  --color-ink: #0e241f;
+  --color-muted: #33463f;
+
+  --color-emerald-50: #eef6f2;
+  --color-emerald-100: #d3f0e1;
+  --color-emerald-200: #ddefea;
+  --color-emerald-600: #006b43;
+  --color-emerald-700: #00543a;
+  --color-emerald-800: #004d33;
+  --color-emerald-900: #003524;
+  --color-emerald-950: #00211a;
+
+  --color-gold-400: #c9a04d;
+  --color-gold-500: #b88a3e;
+  --color-gold-700: #8a6424;
+  --color-gold-900: #5e4416;
+
+  --color-danger: #9b2c2c;
+  --color-danger-bg: #fbeeee;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  body {
+    @apply bg-ivory font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif text-emerald-900;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-gold-500);
+    outline-offset: 2px;
+  }
+  a {
+    @apply underline-offset-4;
+  }
+}
+
+@layer components {
+  .prose-zo {
+    @apply max-w-prose space-y-4 leading-relaxed text-ink;
+  }
+  .prose-zo h2 {
+    @apply pt-6 text-2xl;
+  }
+  .prose-zo h3 {
+    @apply pt-2 text-xl;
+  }
+  .prose-zo a {
+    @apply text-emerald-700 underline hover:text-emerald-900;
+  }
+  .prose-zo ul {
+    @apply list-disc space-y-2 pl-6;
+  }
+  .prose-zo ol {
+    @apply list-decimal space-y-2 pl-6;
+  }
+}
