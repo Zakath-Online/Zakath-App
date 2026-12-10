@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const timestamps = {
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -164,4 +164,71 @@ export const liability = sqliteTable(
     ...timestamps,
   },
   (t) => [index('liability_user_id_idx').on(t.userId)],
+);
+
+/**
+ * One hawl cycle. Opened for review on or near the hawl date, then calculated and paid.
+ * Calculation results and prices are encrypted.
+ */
+export const zakatYear = sqliteTable(
+  'zakat_year',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Gregorian date of the hawl, YYYY-MM-DD. */
+    hawlDate: text('hawl_date').notNull(),
+    hijriYear: integer('hijri_year').notNull(),
+    baseCurrency: text('base_currency').notNull(),
+    status: text('status', { enum: ['open', 'reviewed', 'calculated'] })
+      .notNull()
+      .default('open'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    /** Encrypted engine result, prices and methodology; set when a calculation is saved. */
+    calculation: text('calculation'),
+    calculatedAt: integer('calculated_at', { mode: 'timestamp_ms' }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('zakat_year_user_hijri_year_idx').on(t.userId, t.hijriYear)],
+);
+
+/** A record's values frozen at a year's review, for history and year-over-year comparison. */
+export const snapshotItem = sqliteTable(
+  'snapshot_item',
+  {
+    id: text('id').primaryKey(),
+    zakatYearId: text('zakat_year_id')
+      .notNull()
+      .references(() => zakatYear.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    recordType: text('record_type', { enum: ['holding', 'liability'] }).notNull(),
+    /** The holding or liability this came from. Kept even after the record is archived. */
+    recordId: text('record_id').notNull(),
+    change: text('change', { enum: ['unchanged', 'updated', 'added', 'removed'] }).notNull(),
+    payload: text('payload').notNull(),
+  },
+  (t) => [index('snapshot_item_year_idx').on(t.zakatYearId)],
+);
+
+/** A Zakat payment towards a year. */
+export const payment = sqliteTable(
+  'payment',
+  {
+    id: text('id').primaryKey(),
+    zakatYearId: text('zakat_year_id')
+      .notNull()
+      .references(() => zakatYear.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    paidOn: text('paid_on').notNull(),
+    currency: text('currency').notNull(),
+    /** Encrypted amount and optional note. */
+    payload: text('payload').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('payment_year_idx').on(t.zakatYearId)],
 );
