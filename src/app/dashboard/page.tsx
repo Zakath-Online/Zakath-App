@@ -1,19 +1,22 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { PreviewNotice } from '@/components/common/PreviewNotice';
+import { ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { daysUntilHawl, formatAnchor, nextHawlDate } from '@/lib/hijri';
-import { getProfile } from '@/server/profile';
-import { requireUser } from '@/server/session';
+import { requireProfile } from '@/server/profile';
+import { listHoldings, listLiabilities } from '@/server/records';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'UTC' });
 
 export default async function DashboardPage() {
-  const user = await requireUser();
-  const profile = await getProfile(user.id);
-  if (!profile) redirect('/onboarding');
+  const { user, profile } = await requireProfile();
+  const [holdings, liabilities] = await Promise.all([
+    listHoldings(user.id),
+    listLiabilities(user.id),
+  ]);
 
   const anchor = { month: profile.hawlMonth, day: profile.hawlDay };
   const now = new Date();
@@ -33,12 +36,23 @@ export default async function DashboardPage() {
             {formatAnchor(anchor)}, next on {dateFormat.format(nextHawlDate(anchor, now))}
           </p>
         </Card>
-        <Card className="space-y-2">
-          <h2 className="text-xl">What you own and owe</h2>
-          <p className="text-muted">
-            Coming next: add your savings, gold, investments and loans once, and review them each
-            year instead of starting again.
-          </p>
+        <Card className="space-y-3">
+          <h2 className="text-xl">What you have recorded</h2>
+          <ul className="space-y-1 text-muted">
+            <li>
+              <Link href="/assets" className="text-emerald-700 underline">
+                {holdings.length} thing{holdings.length === 1 ? '' : 's'} you own
+              </Link>
+            </li>
+            <li>
+              <Link href="/debts" className="text-emerald-700 underline">
+                {liabilities.length} debt{liabilities.length === 1 ? '' : 's'}
+              </Link>
+            </li>
+          </ul>
+          <ButtonLink href="/calculate" variant="secondary">
+            Calculate now
+          </ButtonLink>
         </Card>
       </div>
     </div>
