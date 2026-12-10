@@ -1,3 +1,4 @@
+import { CURRENCY_MINOR_UNITS } from '@zakath-online/engine';
 import { isValidAnchor } from '@/lib/hijri';
 
 export interface ProfileInput {
@@ -36,14 +37,13 @@ export function listCountries(): { code: string; name: string }[] {
 
 let currencyCache: { code: string; name: string }[] | undefined;
 
-/** ISO 4217 currencies the runtime knows, with their English names. */
+/** ISO 4217 currencies Zakath-Engine can round, with their English names, sorted by code. */
 export function listCurrencies(): { code: string; name: string }[] {
   if (currencyCache) return currencyCache;
   const names = new Intl.DisplayNames(['en-GB'], { type: 'currency' });
-  currencyCache = Intl.supportedValuesOf('currency').map((code) => ({
-    code,
-    name: names.of(code) ?? code,
-  }));
+  currencyCache = Object.keys(CURRENCY_MINOR_UNITS)
+    .sort()
+    .map((code) => ({ code, name: names.of(code) ?? code }));
   return currencyCache;
 }
 

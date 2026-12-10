@@ -16,7 +16,8 @@ describe('country and currency lists', () => {
     expect(codes).not.toContain('UN');
   });
 
-  it('lists ISO currencies', () => {
+  it('lists only currencies the engine supports', () => {
+    expect(listCurrencies().map((c) => c.code)).not.toContain('XAU');
     expect(listCurrencies().map((c) => c.code)).toEqual(
       expect.arrayContaining(['GBP', 'LKR', 'MYR', 'SAR', 'USD']),
     );
