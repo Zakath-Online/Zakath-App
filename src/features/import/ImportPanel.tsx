@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FormMessage } from '@/features/auth/FormMessage';
-import { authClient } from '@/features/auth/auth-client';
 import { categoryLabel } from '@/features/records/categories';
 import { formatAmount } from '@/lib/amount';
 import { importRecords } from './actions';
@@ -26,9 +25,14 @@ function readHandoff(): unknown {
   return stored ? (JSON.parse(stored) as unknown) : undefined;
 }
 
-export function ImportPanel({ currencies }: { currencies: string[] }) {
+export function ImportPanel({
+  currencies,
+  signedIn,
+}: {
+  currencies: string[];
+  signedIn: boolean;
+}) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
   const [records, setRecords] = useState<ImportedRecords | null>();
   const [error, setError] = useState<string>();
   const [saving, startSaving] = useTransition();
@@ -40,7 +44,7 @@ export function ImportPanel({ currencies }: { currencies: string[] }) {
     setRecords(value === undefined ? null : (parseHandoff(value, currencies) ?? null));
   }, [currencies]);
 
-  if (records === undefined || isPending) return <p className="text-muted">Loading…</p>;
+  if (records === undefined) return <p className="text-muted">Loading…</p>;
   if (records === null) {
     return (
       <p>
@@ -75,7 +79,7 @@ export function ImportPanel({ currencies }: { currencies: string[] }) {
         ))}
       </ul>
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      {session ? (
+      {signedIn ? (
         <Button
           disabled={saving}
           onClick={() =>
