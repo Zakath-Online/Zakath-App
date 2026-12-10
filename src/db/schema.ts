@@ -124,3 +124,44 @@ export const auditEvent = sqliteTable(
   },
   (t) => [index('audit_event_user_id_idx').on(t.userId)],
 );
+
+/**
+ * Something the user owns. It persists across Zakat years and is archived, never deleted,
+ * when they no longer have it. Label, amount and weight live only in the encrypted payload.
+ */
+export const holding = sqliteTable(
+  'holding',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** An engine AssetCategory. */
+    category: text('category').notNull(),
+    /** `value`: an amount in `currency`. `weight`: grams of gold or silver. */
+    kind: text('kind', { enum: ['value', 'weight'] }).notNull(),
+    currency: text('currency').notNull(),
+    payload: text('payload').notNull(),
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+    ...timestamps,
+  },
+  (t) => [index('holding_user_id_idx').on(t.userId)],
+);
+
+/** Something the user owes. Deductibility is decided by the methodology, never here. */
+export const liability = sqliteTable(
+  'liability',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** An engine LiabilityCategory. */
+    category: text('category').notNull(),
+    currency: text('currency').notNull(),
+    payload: text('payload').notNull(),
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+    ...timestamps,
+  },
+  (t) => [index('liability_user_id_idx').on(t.userId)],
+);
