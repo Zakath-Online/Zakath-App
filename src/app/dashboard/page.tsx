@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PreviewNotice } from '@/components/common/PreviewNotice';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { daysUntilHawl, formatAnchor, nextHawlDate } from '@/lib/hijri';
+import { startReview } from '@/features/years/actions';
+import { reviewableHawlDate } from '@/features/years/review';
+import { daysUntilHawl, formatAnchor, nextHawlDate, toHijri } from '@/lib/hijri';
 import { requireProfile } from '@/server/profile';
 import { listHoldings, listLiabilities } from '@/server/records';
+import { listYears } from '@/server/years';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -13,14 +16,17 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZon
 
 export default async function DashboardPage() {
   const { user, profile } = await requireProfile();
-  const [holdings, liabilities] = await Promise.all([
+  const [holdings, liabilities, years] = await Promise.all([
     listHoldings(user.id),
     listLiabilities(user.id),
+    listYears(user.id),
   ]);
 
   const anchor = { month: profile.hawlMonth, day: profile.hawlDay };
   const now = new Date();
   const days = daysUntilHawl(anchor, now);
+  const reviewHijriYear = toHijri(reviewableHawlDate(anchor, now)).year;
+  const reviewDone = years.some((y) => y.hijriYear === reviewHijriYear && y.status !== 'open');
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
@@ -35,6 +41,11 @@ export default async function DashboardPage() {
           <p className="text-muted">
             {formatAnchor(anchor)}, next on {dateFormat.format(nextHawlDate(anchor, now))}
           </p>
+          {!reviewDone && (
+            <form action={startReview}>
+              <Button type="submit">Start your {reviewHijriYear} AH review</Button>
+            </form>
+          )}
         </Card>
         <Card className="space-y-3">
           <h2 className="text-xl">What you have recorded</h2>
