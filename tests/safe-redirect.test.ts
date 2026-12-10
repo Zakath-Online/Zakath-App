@@ -10,7 +10,7 @@ describe('safeNextPath', () => {
   it.each([
     'https://evil.example',
     '//evil.example',
-    '/\evil.example',
+    '/\\evil.example',
     'import',
     '/a\nb',
     undefined,
