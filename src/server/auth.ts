@@ -2,7 +2,9 @@ import 'server-only';
 import { betterAuth } from 'better-auth';
 import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { passkey } from '@better-auth/passkey';
 import { nextCookies } from 'better-auth/next-js';
+import { twoFactor } from 'better-auth/plugins/two-factor';
 import * as schema from '@/db/schema';
 import { createDb, getEnv } from '@/server/db';
 import { createEmailSender, resetPasswordEmail, verificationEmail } from '@/server/email';
@@ -55,7 +57,16 @@ function createAuth(env: CloudflareEnv) {
     },
     rateLimit: { enabled: true, storage: 'database' },
     telemetry: { enabled: false },
-    plugins: [nextCookies()],
+    plugins: [
+      twoFactor({ issuer: 'Zakath Online' }),
+      passkey({
+        rpID: new URL(env.BETTER_AUTH_URL).hostname,
+        rpName: 'Zakath Online',
+        origin: new URL(env.BETTER_AUTH_URL).origin,
+      }),
+      // Must stay last so cookies set by the plugins above reach the response.
+      nextCookies(),
+    ],
   });
 }
 
