@@ -21,3 +21,8 @@ export async function getFirebase() {
   }
   return { env, ...found };
 }
+
+export async function isGoogleEnabled(): Promise<boolean> {
+  const env = await getEnv();
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
