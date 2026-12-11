@@ -16,7 +16,7 @@
     "APP_URL": "https://app.zakath.online",
     // Firebase project and public web API key (ADR 0010). Not secrets.
     "FIREBASE_PROJECT_ID": "zakath-online-production",
-    "FIREBASE_API_KEY": "",
+    "FIREBASE_API_KEY": "AIzaSyARZcvDmTEvfVC0uXfQ7zku7qNXXb8P-Wk",
     "EMAIL_FROM": "Zakath Online <no-reply@zakath.online>",
     "DATA_ENCRYPTION_KEY_VERSION": "1",
   },
