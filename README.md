@@ -67,6 +67,8 @@ The Auth emulator does not send email: verification and reset links are listed a
 
 ## Deploying
 
+Cloudflare Workers Builds is connected to this repository: every merge to `main` builds with `npx opennextjs-cloudflare build` and deploys with `npx opennextjs-cloudflare deploy` (Node 26, set by the `NODE_VERSION` build variable). Secrets stay on the Worker and are not needed at build time. The steps below are for the first deployment or a manual one.
+
 Everything stays on free plans. One-time setup:
 
 1. Set up the Firebase projects as described in [Zakath-Firebase](https://github.com/Zakath-Online/Zakath-Firebase#setting-up-the-firebase-projects), and deploy its rules and indexes.
