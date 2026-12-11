@@ -71,7 +71,7 @@ Everything stays on free plans. One-time setup:
 
 1. Set up the Firebase projects as described in [Zakath-Firebase](https://github.com/Zakath-Online/Zakath-Firebase#setting-up-the-firebase-projects), and deploy its rules and indexes.
 2. In `wrangler.jsonc`, set `FIREBASE_PROJECT_ID` and `FIREBASE_API_KEY` (Firebase console > Project settings > the Hawl web app).
-3. `wrangler secret put` for `FIREBASE_SERVICE_ACCOUNT` (the service-account key JSON), `DATA_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `RESEND_API_KEY`. Keep a copy of `DATA_ENCRYPTION_KEY` in the password manager: losing it makes stored data unreadable.
+3. `wrangler secret put` for `FIREBASE_SERVICE_ACCOUNT` (the service-account key JSON), `DATA_ENCRYPTION_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `RESEND_API_KEY`. Keep a copy of `DATA_ENCRYPTION_KEY` in the password manager: losing it makes stored data unreadable. Daily reminders are started by the `Reminders` GitHub Action, which posts to `/internal/reminders` with the repository secret `HAWL_CRON_SECRET` (the same value as `CRON_SECRET`); the free Workers plan's five cron triggers per account are spent elsewhere.
 4. Google sign-in: use the web client Firebase created for the Google provider (Google Cloud Console > Credentials), and add `https://app.zakath.online/api/auth/google/callback` as an authorised redirect URI.
 5. In Resend, verify `zakath.online` as a sending domain (SPF and DKIM). The free tier covers reminders and support replies.
 6. `pnpm deploy`, or connect Workers Builds to deploy on every merge to `main`. The daily reminder cron (`0 6 * * *`) is part of `wrangler.jsonc`.
