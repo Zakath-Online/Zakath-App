@@ -1,0 +1,21 @@
+name: Reminders
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start today's hawl reminders
+        env:
+          CRON_SECRET: ${{ secrets.HAWL_CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 --retry 3 --retry-all-errors \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" \
+            https://app.zakath.online/internal/reminders

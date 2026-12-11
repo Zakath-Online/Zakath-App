@@ -24,6 +24,5 @@
   // DATA_ENCRYPTION_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, RESEND_API_KEY.
   "routes": [{ "pattern": "app.zakath.online", "custom_domain": true }],
   // Daily at 06:00 UTC: hawl reminder emails (src/worker/send-reminders.ts).
-  "triggers": { "crons": ["0 6 * * *"] },
   "observability": { "enabled": true },
 }
