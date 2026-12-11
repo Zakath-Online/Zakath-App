@@ -19,6 +19,8 @@ FIREBASE_SERVICE_ACCOUNT=
 # Losing it makes every stored financial value unreadable. Keep a copy in the password manager.
 DATA_ENCRYPTION_KEY=
 DATA_ENCRYPTION_KEY_VERSION=1
+# Shared with the scheduled GitHub Action that starts the daily reminders (32+ characters).
+CRON_SECRET=
 
 # Google OAuth web client (Firebase console > Authentication > Google, or Google Cloud
 # Console > Credentials). Authorised redirect URI: <APP_URL>/api/auth/google/callback

@@ -10,6 +10,7 @@ interface __BaseEnv_CloudflareEnv {
 	FIREBASE_AUTH_EMULATOR_HOST: string;
 	FIREBASE_SERVICE_ACCOUNT: string;
 	DATA_ENCRYPTION_KEY: string;
+	CRON_SECRET: string;
 	DATA_ENCRYPTION_KEY_VERSION: string;
 	GOOGLE_CLIENT_ID: string;
 	GOOGLE_CLIENT_SECRET: string;
@@ -29,7 +30,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_URL" | "FIREBASE_PROJECT_ID" | "FIREBASE_API_KEY" | "FIRESTORE_EMULATOR_HOST" | "FIREBASE_AUTH_EMULATOR_HOST" | "FIREBASE_SERVICE_ACCOUNT" | "DATA_ENCRYPTION_KEY" | "DATA_ENCRYPTION_KEY_VERSION" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "RESEND_API_KEY" | "EMAIL_FROM" | "NEXT_TELEMETRY_DISABLED">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_URL" | "FIREBASE_PROJECT_ID" | "FIREBASE_API_KEY" | "FIRESTORE_EMULATOR_HOST" | "FIREBASE_AUTH_EMULATOR_HOST" | "FIREBASE_SERVICE_ACCOUNT" | "DATA_ENCRYPTION_KEY" | "CRON_SECRET" | "DATA_ENCRYPTION_KEY_VERSION" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "RESEND_API_KEY" | "EMAIL_FROM" | "NEXT_TELEMETRY_DISABLED">> {}
 }
 declare module "*.txt" {
 	const value: string;
