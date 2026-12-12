@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AuthCard } from '@/components/common/AuthCard';
 import { siteConfig } from '@/config/site';
-import { GoogleButton } from '@/features/auth/GoogleButton';
+import { AuthDivider, GoogleButton } from '@/features/auth/GoogleButton';
 import { SignUpForm } from '@/features/auth/SignUpForm';
 import { isGoogleEnabled } from '@/server/firebase';
 import { safeNextPath } from '@/lib/safe-redirect';
@@ -42,7 +42,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/sign-up'>
       {(await isGoogleEnabled()) && (
         <>
           <GoogleButton next={next} />
-          <p className="text-center text-sm text-muted">or with your email</p>
+          <AuthDivider />
         </>
       )}
       <SignUpForm />
